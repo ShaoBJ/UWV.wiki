@@ -62,8 +62,7 @@ PF_Cmd_SEQUENCE_SETDOWN 作为退出的信号再用户移除一个效果或者�
 | PF_Cmd_RENDER | Render the effect into the output, based on the input frame and any parameters. This render call can only support 8-bit or 16-bit per channel rendering. 32-bit per channel rendering must be handled in PF_Cmd_SMART_RENDER. All fields in PF_InData are valid. If your response to this selector is interrupted (your calls to PF_ABORT or PF_PROGRESS returns an error code), your results will not be used. You cannot delete frame_data during this selector; you must wait until PF_Cmd_FRAME_SETDOWN. |
 | PF_Cmd_FRAME_SETDOWN | Free any frame data allocated during PF_Cmd_FRAME_SETUP. |
 | PF_Cmd_AUDIO_SETUP | Sent before every audio render. Request a time span of input audio. Allocate and initialize any sequence-specific data. If your effect requires input from a time span other than the output time span, update the _startsampL_ and _endsampL_ field in PF_OutData. |
-| PF_Cmd_AUDIO_RENDER | Populate PF_OutData.dest_snd with effect-ed audio. All fields in PF_InData are valid. If your response to this selector is interrupted (your calls to PF_ABORT or PF_PROGRESS returns an error code), your results will
-not be used.|
+| PF_Cmd_AUDIO_RENDER | Populate PF_OutData.dest_snd with effect-ed audio. All fields in PF_InData are valid. If your response to this selector is interrupted (your calls to PF_ABORT or PF_PROGRESS returns an error code), your results will not be used.|
 | PF_Cmd_AUDIO_SETDOWN | Free memory allocated during PF_Cmd_AUDIO_SETUP. |
 | PF_Cmd_SMART_PRE_RENDER  | SmartFX only. Identify the area(s) of input the effect will need to produce its output, based on whatever criteria the effect implements. |
 | PF_Cmd_SMART_RENDER  |SmartFX only. Perform rendering and provide output for the area(s) the effect was asked to render.  |
@@ -78,6 +77,51 @@ not be used.|
 | PF_Cmd_DO_DIALOG | Display an options dialog. this is sent when the Options button is clicked (or a menu command has been selected). This selector will only be sent if the effect has previously indicated that it has a dialog (by setting the global PF_OutFlag_I_DO_DIALOG flag in response to PF_Cmd_GLOBAL_SETUP). in version 3.x, the params passed with PF_Cmd_DO_DIALOG were invalid. This is no longer the case; plug-ins can access nonlayer parameters, check out parameters at other times, and perform UI updates during PF_Cmd_DO_DIALOG.They still may not change the parameter’s values. |
 | PF_Cmd_ARBITRARY_CALLBACK | Manage your arbitrary data type. You’ll only receive this if you’ve registered a custom data type parameter. The extra parameter indicates which handler function is being called. Custom data types are discussed further in Implementation.  |
 | PF_Cmd_GET_EXTERNAL_DEPENDENCIES | Only sent if PF_OutFlag_I_HAVE_EXTERNAL_DEPENDENC IES was set during PF_Cmd_GLOBAL_SETUP. Populate a string handle (in the PF_ExtDependenciesExtra pointed to by extra) with a description of your plug-in’s dependencies, making sure to allocate space for the terminating NULL character. Return just a NULL pointer for the string handle if there are no dependencies to report. If the check type is PF_DepCheckType_ALL_DEPENDENCIES, report everything that might be required for your plug-in to render. Report only missing items (or a null string if nothing’s missing) if the check type is PF_DepCheckType_MISSING_DEPENDENCIES. |
+| PF_Cmd_COMPLETELY_GENERAL | Respond to an AEGP. The extra parameter points to whatever parameter the AEGP sent. AEGPs can only communicate with effects which respond to this selector. |
+| PF_Cmd_QUERY_DYNAMIC_FLAGS | New in 5.0. Sent only to plug-ins which have specified PF_OutFlag2_SUPPORTS_QUERY_DYNAMIC_F LAGS in PF_OutFlags2, in their PiPL and during PF_Cmd_GLOBAL_SETUP. With all of the dynamic flags, if you will ever change them during this command, you must have set the flag on during PF_Cmd_GLOBAL_SETUP. This selector will be sent at arbitrary times. In response, the effect should access its (non-layer) parameters, and decide whether any of the flags that support PF_Cmd_QUERY_DYNAMIC_FLAGS should be set, such as: PF_OutFlag_WIDE_TIME_INPUT, PF_OutFlag_NON_PARAM_VARY, PF_OutFlag_PIX_INDEPENDENT, PF_OutFlag_I_USE_SHUTTER_ANGLE, PF_OutFlag2_I_USE_3D_CAMERA, PF_OutFlag2_I_USE_3D_LIGHTS, PF_OutFlag2_DOESNT_NEED_EMPTY_PIXELS, PF_OutFlag2_REVEALS_ZERO_ALPHA, PF_OutFlag2_DEPENDS_ON_UNREFERENCED, _MASKS, PF_OutFlag2_OUTPUT_IS_WATERMARKED. After Effects uses this information for caching and optimization purposes, so try to respond as quickly as possible. |
+
+### 差别是什么？
+
+PF _ Cmd _ USER _ CHANGED _ PARAM 和 PF _ Cmd _ UPDATE _ PARAMS _ UI有微妙的差别。效果需要区分用户是真的改变一个参数值(PF_Cmd_USER_CHANGED_PARAM),还是只是在时间线上擦除(PF_Cmd_UPDATE_PARAMS_UI, 在插件首次载入时被发送)。
+
+## PF_InData
+
+AE的沟通系统，工程，层和音频信息会使用PF_InData。在将每个命令选择器发送到插件之前，对该结构进行更新。只对特定的PF_Cmds有效的领域会被注释。另外，不要担心；虽然PF_InData是惊人的大，你不需要记住每个成员的目的；你将只在有时使用一些领域。
+
+### 表 5: PF_InData
+
+| 名称 | 描述 |
+| :--------:| :----: |
+| 选择器 | 响应 |
+| 选择器 | 响应 |
+| 选择器 | 响应 |
+| 选择器 | 响应 |
+| 选择器 | 响应 |
+| 选择器 | 响应 |
+| 选择器 | 响应 |
+| 选择器 | 响应 |
+| 选择器 | 响应 |
+| 选择器 | 响应 |
+| 选择器 | 响应 |
+| 选择器 | 响应 |
+| 选择器 | 响应 |
+| 选择器 | 响应 |
+| 选择器 | 响应 |
+| 选择器 | 响应 |
+| 选择器 | 响应 |
+| 选择器 | 响应 |
+| 选择器 | 响应 |
+| 选择器 | 响应 |
+| 选择器 | 响应 |
+| 选择器 | 响应 |
+| 选择器 | 响应 |
+| 选择器 | 响应 |
+| 选择器 | 响应 |
+| 选择器 | 响应 |
+| 选择器 | 响应 |
+| 选择器 | 响应 |
+| 选择器 | 响应 |
+| 选择器 | 响应 |
 
 
 
