@@ -127,17 +127,69 @@ AE的沟通系统，工程，层和音频信息会使用PF_InData。在将每个
 ### EXTENT_HINT用法
 
 (注：提示矩形对于SmartFX更有效和复杂。)   
-使用extent_hint只处理那些输出要求的像素；这是你能做的一个简单的优化。告诉AE你使用in_data > extent_hint通过在PF_Cmd_GLOBAL_SETUP期间(且在你的 PiPL里)在PF_OutData中设置PF_OutFlag_USE_OUTPUT_EXTENT 。  
-测试extent_hint代码前从设置菜单中禁用缓存，这样AE可以在你的项目发生任何改变时随时渲染你的效果。否则，缓存机制将模糊插件的（可能不正确的）输出。  
-在项目中移动层会使它被剪裁。output>extent_hint是项目中可见层的一部分。向你的层添加一个遮罩然后移动它。这改变了包围图像所有的非零α区的extent_hint。in_data > extent_hint是这两个矩形（项目和遮罩）的交集，并会随两个矩形而改变。  
-在调整大小和原点移动之前，在原始输入图层的坐标空间中计算扩展矩形，以简化设置PF_OutFlag_PIX_INDEPENDENT的效果的输入和输出扩展区之间的矩形交集。要在输出缓冲区的坐标系中获取输出范围，请使用PF_InData> output_origin_x和y字段对extent_hint进行偏移。  
-在计算输出大小时考虑降采样; 用户必须能够以全分辨率进行渲染。 如果输出缓冲区比30,000超过30,000，请将其限制为该大小，并考虑显示警报对话框。一旦代码行为正确，启用缓存并查看效果需要重新呈现的频率。 考虑一下阴影; 用户经常将静态阴影应用于静止图像。 output> extent_hint被忽略，所以更多地使用缓存。对于缓冲区扩展效果，请将output> extent_hint与插件的转换边界相交，并在PF_Cmd_FRAME_SETUP期间相应地设置大小。
+    使用extent_hint只处理那些输出要求的像素；这是你能做的一个简单的优化。告诉AE你使用in_data > extent_hint通过在PF_Cmd_GLOBAL_SETUP期间(且在你的 PiPL里)在PF_OutData中设置PF_OutFlag_USE_OUTPUT_EXTENT 。测试extent_hint代码前从设置菜单中禁用缓存，这样AE可以在你的项目发生任何改变时随时渲染你的效果。否则，缓存机制将模糊插件的（可能不正确的）输出。  
+    在项目中移动层会使它被剪裁。output>extent_hint是项目中可见层的一部分。向你的层添加一个遮罩然后移动它。这改变了包围图像所有的非零α区的extent_hint。in_data > extent_hint是这两个矩形（项目和遮罩）的交集，并会随两个矩形而改变。在调整大小和原点移动之前，在原始输入图层的坐标空间中计算扩展矩形，以简化设置PF_OutFlag_PIX_INDEPENDENT的效果的输入和输出扩展区之间的矩形交集。要在输出缓冲区的坐标系中获取输出范围，请使用PF_InData> output_origin_x和y字段对extent_hint进行偏移。  
+    在计算输出大小时考虑降采样; 用户必须能够以全分辨率进行渲染。 如果输出缓冲区比30,000超过30,000，请将其限制为该大小，并考虑显示警报对话框。一旦代码行为正确，启用缓存并查看效果需要重新呈现的频率。 考虑一下阴影; 用户经常将静态阴影应用于静止图像。 output> extent_hint被忽略，所以更多地使用缓存。对于缓冲区扩展效果，请将output> extent_hint与插件的转换边界相交，并在PF_Cmd_FRAME_SETUP期间相应地设置大小。
 
 ### 现在增加了20%像素!  
-从6.0开始，通过的extent_hints比图层本身大20％，以帮助我们进行预测渲染决策。许多效果将缓冲区“只是一点点”展开，AE通常会在稍后使用提示矩形。
+    从6.0开始，通过的extent_hints比图层本身大20％，以帮助我们进行预测渲染决策。许多效果将缓冲区“只是一点点”展开，AE通常会在稍后使用提示矩形。
 
 ### 点控制和缓冲区扩展POINT CONTROLS AND BUFFER EXPANSION    
-通过在PF_Cmd_FRAME_SETUP期间在PF_InData中设置output_origin_x / y来扩展输出缓冲区位置，从而扩展原始图层左上角的效果。 这种转变会在pre_effect_source_origin_x / y中报告给后续效果。 点参数会自动调整为此换档。在效果之前应用缓冲扩展器（如高斯模糊或Resizer SDK示例），并使用较大的调整大小值。 如果你的效果没有正确处 pre_effect_source_origin_x / y，打开和关闭模糊将会改变输出的位置。所有点参数值（在任何时候）都有由pre_effect_source_origin_x / y描述的移位值。 对于大多数效果来说，这是透明的。 但是，如果缓冲区扩展随时间变化（如动画模糊量），则原点移动将移动非动画点。 设计在帧之间缓存点参数值的效果时请考虑这一点。
+    通过在PF_Cmd_FRAME_SETUP期间在PF_InData中设置output_origin_x / y来扩展输出缓冲区位置，从而扩展原始图层左上角的效果。 这种转变会在pre_effect_source_origin_x / y中报告给后续效果。 点参数会自动调整为此换档。在效果之前应用缓冲扩展器（如高斯模糊或Resizer SDK示例），并使用较大的调整大小值。 如果你的效果没有正确处 pre_effect_source_origin_x / y，打开和关闭模糊将会改变输出的位置。所有点参数值（在任何时候）都有由pre_effect_source_origin_x / y描述的移位值。 对于大多数效果来说，这是透明的。但是，如果缓冲区扩展随时间变化（如动画模糊量），则原点移动将移动非动画点。 设计在帧之间缓存点参数值的效果时请考虑这一点。
+
+## PF_OUTDATA  
+使用PF_OutData将插件所做的更改传达给After Effects。注意修改这些字段的有效时间。
+### 表6: PF_OUTDATA     
+| 字段 | 描述 |
+| :--------:| :----: |
+| my_version | Set this flag (using the PF_VERSION macro) to the version of your plug-in code. After Effects uses this data to decide which of duplicate effects to load. |
+| name | Unused. |
+| global_data | Handle which will be returned to you in PF_InData with every call. Use After Effects’ memory allocation functions. |
+| num_params | After Effects checks this field against the number of calls made to PF_ADD_PARAM, as well as the implicit input layer. |
+| sequence_data | Allocatable upon receiving PF_Cmd_SEQUENCE_SETUP, this handle will be passed back to you in PF_InData during all subsequent calls. |
+| flat_sdata_size |  Unused (After Effects knows the size, because you used its allocation functions to get the memory in the first place). |
+| frame_data |  Handle you (might have) allocated during PF_Cmd_FRAME_SETUP. This is never written to disk; it was used to pass information from your PF_Cmd_FRAME_SETUP response to your PF_Cmd_RENDER or PF_Cmd_FRAME_SETDOWN (which you must do if you resize the output buffer). Otherwise, this memory is rarely used. |
+| width, height, origin |  Set during PF_Cmd_FRAME_SETUP if the output image size differs from the input. width and height are the size of the output buffer, and origin is the point the input should map to in the output. To create a 5- pixel drop shadow up and left, set origin to (5, 5). |
+| out_flags  | Send messages to After Effects. OR together multiple values. |
+| return_msg |  After Effects displays any C string you put here (checked and cleared after every command selector). |
+| start_sampL,dur_sampL,dest_snd | Used only for audio commands |
+| out_flags2  | Send messages to After Effects. OR together multiple values.|  
+
+这些标志将能力和状态信息传达给After Effects。 在以前的版本中，它们也被用来发送基本消息，例如 刷新UI，发送错误消息。这些功能已经被功能套件取代，所有新的消息功能都将以这种格式出现。 但是，功能标志仍包含在PiPL中。 在更改时更新PiPL和源代码。 在After Effects会话期间，可以更改这些标志中的许多标志。 
+
+### 表7: PF_OUTFLAGS  
+| 标志 | 表明 |
+| :--------:| :----: |
+| PF_OutFlag_KEEP_RESOURCE_OPEN  | The plug-in’s resources must be available during all commands. During PF_Cmd_GLOBAL_SETUP, the plug-in’s resources are always open, but unavailable at all other times (except during PF_Cmd_ABOUT and PF_Cmd_DO_DIALOG), unless this flag has been set. Set if you need access to resources at any time other than during PF_Cmd_GLOBAL_SETUP. NOTE: We recommend the plug-in load and store the necessary resources in global data, rather than keeping the file’s resources open. |
+| PF_OutFlag_WIDE_TIME_INPUT |  The effect checks out a parameter at a time other than current_time. If you use a parameter (including layer parameters) from another time, set this flag. Otherwise, After Effects won’t correctly invalidate cached frames used by your effect. Set during PF_Cmd_GLOBAL_SETUP. If you set this flag, we strongly recommend you also set PF_OutFlag2_AUTOMATIC_WIDE_ TIME_INPUT for better performance. |
+| PF_OutFlag_NON_PARAM_VARY |  With this flag set, After Effects will not cache output when the effect is applied to a still. Otherwise, After Effects will cache your output to be used to render other frames, if possible. Set this flag if output varies based on something besides a parameter value. If the effect produces changing frames when applied to a still image and all parameters are constant, that's a sure sign that this bit should be set (e.g. Wave Warp). Particle effects, for example, will need this. Set during PF_Cmd_GLOBAL_SETUP. Can be overridden dynamically if needed during PF_Cmd_QUERY_DYNAMIC_FLAGS. Turn this off whenever possible to improve performance.|
+| PF_OutFlag_RESERVED6 |  Unused. Formerly PF_OutFlag_SEND_PARAMS_UPDATE. Replaced by PF_OutFlag_REFRESH_UI. |
+| PF_OutFlag_SEQUENCE_DATA_NEEDS_FLATTENING | Both After Effects and Premiere Pro assume this flag is set. Flattening is necessary when sequence data contains referencing items (pointers, handles), which must be flattened for storage and unflattened for use. See PF_Cmd_SEQUENCE_RESETUP. |
+| PF_OutFlag_I_DO_DIALOG |  Effect displays a dialog in response to PF_Cmd_DO_DIALOG. Set during PF_Cmd_GLOBAL_SETUP, checked during PF_Cmd_SEQUENCE_SETUP. Note: the effect’s response to PF_OutFlag_I_DO_DIALOG is not undoable. You can use arbitrary data with a custom UI, should such changes become necessary. |
+| PF_OutFlag_USE_OUTPUT_EXTENT | Effect honors the output extent_rect. Set during PF_Cmd_GLOBAL_SETUP. See details at the end of the chapter for proper usage. Note: Obsolete for SmartFX.|
+| PF_OutFlag_SEND_DO_DIALOG | Effect must show dialog to function (added for compatibility with Photoshop plug-ins). After Effects sends PF_Cmd_DO_DIALOG after PF_Cmd_SEQUENCE_SETUP. Set during PF_Cmd_SEQUENCE_RESETUP, not during PF_Cmd_GLOBAL_SETUP |
+| PF_OutFlag_DISPLAY_ERROR_MESSAGE |  Display the contents of return_msg in an error dialog. Whenever return_msg is non-NULL, After Effects displays the contents in a dialog, which will be an error dialog if this flag is set. Set after any command, and can be used during debugging. This is also a good way to implement nag messages for tryout versions. |
+| PF_OutFlag_I_EXPAND_BUFFER |  Effect expands the output buffer. Set during PF_Cmd_GLOBAL_SETUP. Set this flag and PF_OutFlag_USE_OUTPUT_EXTENT to use the intersection of the output extent_rect and your new buffer size during PF_Cmd_FRAME_SETUP. Use pre_effect_source_origin fields to detect other transformations. Note: Only set this flag if you need to; it drastically reduces caching efficiency. Note: Obsolete for SmartFX. |
+| 字段 | 描述 |
+| 字段 | 描述 |
+| 字段 | 描述 |
+| 字段 | 描述 |
+| 字段 | 描述 |
+| 字段 | 描述 |
+| 字段 | 描述 |
+| 字段 | 描述 |
+| 字段 | 描述 |
+| 字段 | 描述 |
+| 字段 | 描述 |
+| 字段 | 描述 |
+| 字段 | 描述 |
+| 字段 | 描述 |
+| 字段 | 描述 |
+| 字段 | 描述 |
+| 字段 | 描述 |
+| 字段 | 描述 |
+| 字段 | 描述 |
+| 字段 | 描述 |
   
 
 
