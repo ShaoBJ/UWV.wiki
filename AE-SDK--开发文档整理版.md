@@ -129,11 +129,19 @@ AE的沟通系统，工程，层和音频信息会使用PF_InData。在将每个
 (注：提示矩形对于SmartFX更有效和复杂。)   
 使用extent_hint只处理那些输出要求的像素；这是你能做的一个简单的优化。告诉AE你使用in_data > extent_hint通过在PF_Cmd_GLOBAL_SETUP期间(且在你的 PiPL里)在PF_OutData中设置PF_OutFlag_USE_OUTPUT_EXTENT 。  
 测试extent_hint代码前从设置菜单中禁用缓存，这样AE可以在你的项目发生任何改变时随时渲染你的效果。否则，缓存机制将模糊插件的（可能不正确的）输出。  
-在项目中移动层会使它被剪裁。output>extent_hint是项目中可见层的一部分。向你的层添加一个遮罩然后移动它。这改变了包围图像所有的非零α区的extent_hint。in_data > extent_hint是这两个矩形（项目和遮罩）的交集，并会随两个矩形而改变。
-Extent rectangles are computed in the coordinate space of the original input layer, before resizing and origin shifting, to simplify rectangle intersection between the input and output extents for effects which set PF_OutFlag_PIX_INDEPENDENT. To get the output extent in the coordinate system of the output buffer, offset the extent_hint by the PF_InData>output_origin_x and y fields.
-Account for downsampling when computing output size; users must be able to render at full resolution. If the output buffer exceeds 30,000 by 30,000, clamp it to that size, and consider displaying an alert dialog.
-Once your code behaves correctly, enable the cache and see how frequently the effect needs to re-render. Consider a drop shadow; users frequently apply a static drop shadow to a still image. The output>extent_hint is ignored, so the cache is used more often.
-For buffer-expanding effects, intersect the output>extent_hint with your plug-in’s transformed bounds and sets the size accordingly during PF_Cmd_FRAME_SETUP.
+在项目中移动层会使它被剪裁。output>extent_hint是项目中可见层的一部分。向你的层添加一个遮罩然后移动它。这改变了包围图像所有的非零α区的extent_hint。in_data > extent_hint是这两个矩形（项目和遮罩）的交集，并会随两个矩形而改变。  
+在调整大小和原点移动之前，在原始输入图层的坐标空间中计算扩展矩形，以简化设置PF_OutFlag_PIX_INDEPENDENT的效果的输入和输出扩展区之间的矩形交集。要在输出缓冲区的坐标系中获取输出范围，请使用PF_InData> output_origin_x和y字段对extent_hint进行偏移。  
+在计算输出大小时考虑降采样; 用户必须能够以全分辨率进行渲染。 如果输出缓冲区比30,000超过30,000，请将其限制为该大小，并考虑显示警报对话框。一旦代码行为正确，启用缓存并查看效果需要重新呈现的频率。 考虑一下阴影; 用户经常将静态阴影应用于静止图像。 output> extent_hint被忽略，所以更多地使用缓存。对于缓冲区扩展效果，请将output> extent_hint与插件的转换边界相交，并在PF_Cmd_FRAME_SETUP期间相应地设置大小。
+
+### 现在增加了20%像素!  
+从6.0开始，通过的extent_hints比图层本身大20％，以帮助我们进行预测渲染决策。许多效果将缓冲区“只是一点点”展开，AE通常会在稍后使用提示矩形。
+
+### 点控制和缓冲区扩展POINT CONTROLS AND BUFFER EXPANSION    
+通过在PF_Cmd_FRAME_SETUP期间在PF_InData中设置output_origin_x / y来扩展输出缓冲区位置，从而扩展原始图层左上角的效果。 这种转变会在pre_effect_source_origin_x / y中报告给后续效果。 点参数会自动调整为此换档。在效果之前应用缓冲扩展器（如高斯模糊或Resizer SDK示例），并使用较大的调整大小值。 如果你的效果没有正确处 pre_effect_source_origin_x / y，打开和关闭模糊将会改变输出的位置。所有点参数值（在任何时候）都有由pre_effect_source_origin_x / y描述的移位值。 对于大多数效果来说，这是透明的。 但是，如果缓冲区扩展随时间变化（如动画模糊量），则原点移动将移动非动画点。 设计在帧之间缓存点参数值的效果时请考虑这一点。
+  
+
+
+
 
 
 
