@@ -170,28 +170,84 @@ AE的沟通系统，工程，层和音频信息会使用PF_InData。在将每个
 | PF_OutFlag_SEND_DO_DIALOG | Effect must show dialog to function (added for compatibility with Photoshop plug-ins). After Effects sends PF_Cmd_DO_DIALOG after PF_Cmd_SEQUENCE_SETUP. Set during PF_Cmd_SEQUENCE_RESETUP, not during PF_Cmd_GLOBAL_SETUP |
 | PF_OutFlag_DISPLAY_ERROR_MESSAGE |  Display the contents of return_msg in an error dialog. Whenever return_msg is non-NULL, After Effects displays the contents in a dialog, which will be an error dialog if this flag is set. Set after any command, and can be used during debugging. This is also a good way to implement nag messages for tryout versions. |
 | PF_OutFlag_I_EXPAND_BUFFER |  Effect expands the output buffer. Set during PF_Cmd_GLOBAL_SETUP. Set this flag and PF_OutFlag_USE_OUTPUT_EXTENT to use the intersection of the output extent_rect and your new buffer size during PF_Cmd_FRAME_SETUP. Use pre_effect_source_origin fields to detect other transformations. Note: Only set this flag if you need to; it drastically reduces caching efficiency. Note: Obsolete for SmartFX. |
-| 字段 | 描述 |
-| 字段 | 描述 |
-| 字段 | 描述 |
-| 字段 | 描述 |
-| 字段 | 描述 |
-| 字段 | 描述 |
-| 字段 | 描述 |
-| 字段 | 描述 |
-| 字段 | 描述 |
-| 字段 | 描述 |
-| 字段 | 描述 |
-| 字段 | 描述 |
-| 字段 | 描述 |
-| 字段 | 描述 |
-| 字段 | 描述 |
-| 字段 | 描述 |
-| 字段 | 描述 |
-| 字段 | 描述 |
-| 字段 | 描述 |
-| 字段 | 描述 |
-  
+| PF_OutFlag_PIX_INDEPENDENT | A given pixel is independent of the pixels around it. Set during PF_Cmd_GLOBAL_SETUP or PF_Cmd_QUERY_DYNAMIC_FLAGS. As an example, color correction effects are typically pixel independent, distortions are not. NOTE: If your effect doesn’t use the color values of one pixel to affect those of adjacent pixels, set this outflag! It can provide dramatic performance improvements. |
+| PF_OutFlag_I_WRITE_INPUT_BUFFER |  The effect writes into the input buffer. This is of limited use; while saving an allocation, it invalidates some pipeline caching. Set during PF_Cmd_GLOBAL_SETUP.|
+| PF_OutFlag_I_SHRINK_BUFFER  | The effect shrinks its buffer based on the extent_rect in order to be more memory efficient. Set during PF_Cmd_GLOBAL_SETUP whenever possible. Note: Obsolete for SmartFX. |
+| PF_OutFlag_WORKS_IN_PLACE,PF_OutFlag_SQUARE_PIX_ONLY  | Unused. |
+|  PF_OutFlag_CUSTOM_UI | The effect has a custom user interface and requires PF_Cmd_EVENT messages. Set during PF_Cmd_GLOBAL_SETUP.|
+| PF_OutFlag_RESERVED5 |  Unused. |
+| PF_OutFlag_REFRESH_UI | Refresh the entire effect controls, composition, and layer windows. Set during PF_Cmd_EVENT, PF_Cmd_RENDER, and PF_Cmd_DO_DIALOG. If refreshing custom UI during PF_Cmd_EVENT, we recommend using the new redraw mechanism with finer granularity. |
+| PF_OutFlag_NOP_RENDER | Set this flag during PF_Cmd_FRAME_SETUP to invalidate the current render.  |
+| PF_OutFlag_I_USE_SHUTTER_ANGLE  | Indicates rendered images depend upon the value of shutter_angle. |
+| PF_OutFlag_I_USE_AUDIO | Effect’s parameters depend on audio data, obtained using PF_CHECKOUT_LAYER_AUDIO. |
+| PF_OutFlag_I_AM_OBSOLETE | Effect is available for use when working with an old project in which it was originally applied, but doesn’t appear in the effect menu.  |
+| PF_OutFlag_FORCE_RERENDER | Effect made a change that requires a re-render. PF_ChangeFlag_CHANGED_VALUE also forces a re-render. |
+| PF_OutFlag_PiPL_OVERRIDES_OUTDATA_OUTFLAGS | After Effects will use PiPL outflags, and ignore those set during PF_Cmd_GLOBAL_SETUP.  |
+| PF_OutFlag_I_HAVE_EXTERNAL_DEPENDENCIES| Effect depends on an external file (or external font). If set, After Effects sends PF_Cmd_GET_EXTERNAL_DEPENDENCIES. |
+| PF_OutFlag_DEEP_COLOR_AWARE | The effect handles 16-bpc color. |
+| PF_OutFlag_SEND_UPDATE_PARAMS_UI | Set this flag during PF_Cmd_GLOBAL_SETUP to receive PF_Cmd_UPDATE_PARAMS_UI.  |
+| PF_OutFlag_AUDIO_FLOAT_ONLY |  Effect requires audio data in PF_SIGNED_FLOAT format. After Effects will perform any required format conversion. You must also set either PF_OutFlag_AUDIO_EFFECT_TOO or PF_OutFlag_AUDIO_EFFECT_ONLY. |
+| PF_OutFlag_AUDIO_IIR |  Set during PF_Cmd_GLOBAL_SETUP if the (audio) effect is an Infinite Impulse Response filter. This is true if output at a given time depends on output from previous times. When an IIR filter receives PF_Cmd_AUDIO_RENDER, the input audio time span is the same as the output audio time span (when they intersect with the output time span requested in PF_Cmd_AUDIO_SETUP). In response to PF_Cmd_AUDIO_SETUP, the filter can request audio from earlier times (as for delay effects). The filter can access parameters from that earlier time, and should cache them (along with interim audio) in sequence data. If the audio generated does not correspond to the requested output audio’s time, the output audio duration should be set to zero. The filter can update its delay line using the parameters and the input audio. Having cached its delay line, request more input audio during PF_Cmd_AUDIO_SETUP based on the last cached delay line. Use PF_HasParamChanged to determine whether or not your cache is valid. |
+| PF_OutFlag_I_SYNTHESIZE_AUDIO | Set during PF_Cmd_GLOBAL_SETUP time if the effect generates audio, even when passed silence. You must also set either PF_OutFlag_AUDIO_EFFECT_TOO or PF_OutFlag_AUDIO_EFFECT_ONLY. |
+| PF_OutFlag_AUDIO_EFFECT_TOO | Set during PF_Cmd_GLOBAL_SETUP if the effect alters audio.  |
+| PF_OutFlag_AUDIO_EFFECT_ONLY  | Set during PF_Cmd_GLOBAL_SETUP if the effect alters only audio output. |
 
+### PF_OUTFLAGS2
+  我们在After Effects 5.0中添加了第二套outflags; 部分是为了未来扩展的空间，另一部分是为了打破现有标志再利用的坏习惯。 与PF_OutFlags一样，在After Effects会话期间，可以更改这些标志中的很多标志。 当你做出改变时，不要忘记更新PiPL和你的源代码。
+
+### 表8: PF_OUTFLAGS2
+
+| 标志 | 表明 |
+| :--------:| :----: |
+| PF_OutFlag2_NONE | Nothing. |
+| PF_OutFlag2_SUPPORTS_QUERY_DYNAMIC_FLAGS | The effect responds to PF_Cmd_QUERY_DYNAMIC_FLAGS. Must be set in the PiPL and during PF_Cmd_GLOBAL_SETUP. |
+| PF_OutFlag2_I_USE_3D_CAMERA |  The effect accesses 3D camera information. |
+| PF_OutFlag2_I_USE_3D_LIGHTS | The effect accesses 3D lighting information. |
+| PF_OutFlag2_PARAM_GROUP_START_COLLAPSED_FLAG | This flag in itself doesn’t control the state of the param group twirlies. The initial collapse state of each individual parameter group is set during PF_Cmd_PARAM_SETUP, by setting the PF_ParamFlag_START_COLLAPSED flag in PF_ParamFlags. But those individual settings will not be honored unless the effect sets this bit. Otherwise, all parameter groups will be collapsed by default. Remember to set this flag in both the PiPL and here during PF_Cmd_GLOBAL_SETUP. |
+| PF_OutFlag2_I_AM_THREADSAFE | Currently this does nothing. If this sounds interesting to you, you may be interested in PF_OutFlag2_PPRO_DO_NOT_CLONE_SEQUENCE_DATA_FOR_RENDER, described below.|
+| PF_OutFlag2_CAN_COMBINE_WITH_DESTINATION | Originally added for Premiere usage, but no longer used. |
+|  PF_OutFlag2_DOESNT_NEED_EMPTY_PIXELS | Added for render optimizations; shrinks the input buffer passed to the effect to exclude any empty pixels (where empty means "zero alpha" unless PF_OutFlag2_REVEALS_ZERO_ALPHA is set, in which case RGB must be zero as well). Set during PF_Cmd_GLOBAL_SETUP or PF_Cmd_QUERY_DYNAMIC_FLAGS. The origin of the trimmed buffer can be found in in_data>pre_effect_source_origin. Effects with both this flag and PF_OutFlag_I_EXPAND_BUFFER set may get called with a null input buffer if their input is completely empty, and must be able to handle this case without crashing. Note: this flag can cause the size of the output buffer to change. Note: Obsolete for SmartFX. |
+| PF_OutFlag2_REVEALS_ZERO_ALPHA |  This is the one flag implementors need to pay most attention to since it represents a change in the default behavior. Set this flag if the effect can take pixels with zero alpha and reveal the RGB data in them (like our Set Channels effect). This tells After Effects not to trim such pixels when determining the input for the effect. This flag can be changed during PF_Cmd_QUERY_DYNAMIC_FLAGS. Note that, while this flag can cause changes to the size of the extent_hint, it will not change the image buffer size. As of 6.0, pixels outside the mask’s bounding box are zeroed. If your effect can reveal such pixels, tell AE not to throw away these RGB values by setting this flag. If your effect does not always reveal such pixels, set this bit dynamically. To see if your effect needs this bit set, apply a mask significantly smaller than the layer to a solid, then apply the effect and set it to its alpha-modifying state. If the rectangular bounding box of the mask becomes visible, this bit needs to be set. |
+| PF_OutFlag2_PRESERVES_FULLY_OPAQUE_PIXELS| Preserve those pixels! |
+| PF_OutFlag2_SUPPORTS_SMART_RENDER | The effect uses the SmartFX API. |
+| PF_OutFlag2_FLOAT_COLOR_AWARE | The effect supports 32-bpc floating point color representation. NOTE: PF_OutFlag2_SUPPORTS_SMART_RENDER must also be set.  |
+| PF_OutFlag2_I_USE_COLORSPACE_ENUMERATION| This is for effects which optimized for different color spaces in Premiere Pro. See the Premiere Pro SDK for more details. |
+| PF_OutFlag2_I_AM_DEPRECATED | Setting this during PF_Cmd_GLOBAL_SETUP puts the effect in the localized “Obsolete” folder in the Effects panel. Compare to PF_OutFlag_I_AM_OBSOLETE. |
+| PF_OutFlag2_PPRO_DO_NOT_CLONE_SEQUENCE_DATA_FOR_RENDER | Supported in Premiere Pro, and not in After Effects. This affects how Premiere Pro drives the plug-in using multithreading. |
+| PF_OutFlag2_AUTOMATIC_WIDE_-TIME_INPUT |  Set during PF_Cmd_GLOBAL_SETUP. Requires setting of PF_OutFlag_WIDE_TIME_INPUT (which allows you to support old hosts), but effectively overrides that flag. When set, all parameter checkouts are tracked so over-time dependencies are known by the host, and much more efficient. For example, if you set only the old PF_OutFlag_WIDE_TIME_INPUT, anytime anything changes at any time upstream from your effect, you will be called to re-render. With this flag set, if a given frame 17 has checked out things from times 0-17, AE will know that any changes at frames 18+ will not affect that cached frame. Note that if you use this new flag, you must not cache any time-dependent data in your sequence data (or anywhere else), unless you also validate that cache using PF_GetCurrentState() / PF_AreStatesIdentical() before using the timedependent data. This only works for SmartFX (those that set PF_OutFlag2_SUPPORTS_SMART_RENDER). If you haven't set that, After Effects will silently treat this as PF_OutFlag_WIDE_TIME_INPUT instead. |
+| PF_OutFlag2_I_USE_COMP_TIMECODE |  Set during PF_Cmd_GLOBAL_SETUP. This lets AE know it should rerender an effect if the composition start time and/ or drop-frame setting has been modified. |
+| PF_OutFlag2_DEPENDS_ON_UNREFERENCED_MASKS | New in CS6. Set this if you are going to look at paths that aren't directly referenced by a path param, e.g. if you are going to draw a stroke on all masks. This is needed so After Effects knows to invalidate your output when a mask is modified that doesn't appear to be referenced by your effect. Set during PF_Cmd_GLOBAL_SETUP or PF_Cmd_QUERY_DYNAMIC_FLAGS. |
+| PF_OutFlag2_OUTPUT_IS_WATERMARKED | New in CS6. Set this during PF_Cmd_GLOBAL_SETUP if your output is going to be watermarked in some way that makes it unsuitable for final use, probably because the user is using an unlicensed demo version. It is ok to change this state during the course of app session during PF_Cmd_QUERY_DYNAMIC_FLAGS, if e.g. a floating license status changes. Plug-in authors that actually do have this state changing asynchronously must be careful to have the next render match the last state returned from PF_Cmd_QUERY_DYNAMIC_FLAGS otherwise race conditions could cause incorrect frames to be cached. (This is a non-issue if you only change this in response to DO_DIALOG.) |
+
+## 参数
+    参数是随时间变化的值的流; 源图像，滑块，角度，点，颜色，路径以及用户可以操纵的任何任意数据类型。 它们作为PF_ParamDefs的数组传递给插件，尽管数组中的值仅在某些选择器中有效。
+    After Effects效果API的最佳方面之一是参数插值和管理。 在29.97 fps帧的四分之一期间快门角度改变多少？ 不是你的问题; 将其留给After Effects。
+    使用PF_ADD_PARAM（）在PF_Cmd_PARAMS_SETUP期间描述您的插件参数。 您可能需要（约）38 kajillion的参数，或者您的用户愿意在要求退款之前进行筛选。 做出明智的选择。
+    通过在注册PF_ParamDefs和AEFX_CLR_STRUCT（在AE_Macros.h中定义）之前清除PF_ParamDefs来避免无数问题。
+
+### 表9：参数类型
+| 参数类型 | 参数类型，PF_ParamDefUnion成员，参数值数据类型 | 描述 |
+| :--------:| :----: | :----: |
+| PF_Param_LAYER | PF_LayerDef ，ld ，A_long | Image and audio layers in the composition. All effects automatically have at least 1 layer parameter, param[0], the layer to which they are applied. When used as effect parameters, these appear as a pull-down menu with which the user selects a layer within the current composition. The pull-down menu contents are generated by After Effects. NOTE: This is a reference to a layer which contains pixels and audio samples, not actual pixels and audio samples.  |
+| PF_Param_SLIDER | PF_SliderDef ，sd ，long | No longer used. |
+|  PF_Param_FIX_SLIDER | PF_FixedSliderDef， fd， PF_Fixed | Deprecated. For many years, we promoted fixed sliders. We now recommend PF_Param_FLOAT_SLIDERs. The additional precision helps in many situations, and isn’t as expensive as it once was. Plus, we’re just tired of low byte / high byte silliness. FIX_SLIDERs provide higher precision than PF_Param_SLIDER. Specify the UI decimal places independently. Ignore the low word of the PF_Fixed to get integral results. |
+| PF_Param_FLOAT_-SLIDER | PF_FloatSliderDef ，fs_d， PF_FPLong |  Sliders represent numerical values. FLOAT_SLIDERs contain values for phase, precision, and curve tolerance for use by audio filters. Specify a minimum and maximum value, and the user can move a slider or types a number to specify the setting. PF_Param_FLOAT_SLIDERs also respond to slider flags discussed in Audio Filters. |
+| PF_Param_ANGLE | PF_AngleDef ，ad ，PF_Fixed |  Angles in (fixed point) degrees, accurate to small fractions of a degree. Users can specify multiple revolutions, resulting in values greater than 360. |
+| PF_Param_CHECKBOX | PF_CheckBoxDef， bd， PF_Boolean | PF_ParamFlag_CANNOT_INTERP is forced on for all checkboxes. |
+| PF_Param_COLOR | PF_ColorDef ，cd ，PF_Pixel |  RGB value (alpha is not used) that the user can choose either with the standard color picker or with an eye dropper tool. For floating point accuracy, use the PF Color Param Suite to retrieve the values. |
+| PF_Param_POINT |  PF_PointDef ，td ，PF_Fixed | A two-dimensional point. The point provides x and y values in destination layer space. New in CS5.5, for floating point accuracy, use the PF Point Param Suite to retrieve the values. Dusty history lesson to follow: Prior to API specification version 12.1 (After Effects 4.0), the default value for the point was between 0 and 100 in fixed point with the radix point at bit 16 (i.e. standard fixed point). Specifying (50,50) in fixed point yields the center of the image. The value you are returned for a point control is in absolute pixels with some number of bits of fixed point accuracy. Thus, if you gave (50,50) as the default position and the user applied the effect to a 640 by 480 layer, the default value you would be sent would be (320, 240) in Fixed point. Plug-ins which specify API versions before 12.1 will still get the old behavior. |
+|PF_Param_POPUP  | PF_PopupDef ，pd， A_long |  List of choices. Build a string in namesptr containing a list of (read-only) pop-up entries (“Entry1|Entry2|Entry3”). After Effects copies the data and creates a pop-up menu. These entries cannot be modified once the parameter is added. An entry of “(-” will result in a separator being drawn between previous and subsequent entries. |
+| PF_Param_ARBITRARY_DATA | PF_ArbitraryDef，arb_d，??? | Custom data type. An arbitrary parameter contains an ID (you can use more than one custom data type in a given effect), a default value (so After Effects knows what your data type should start as), and a handle to your actual parameter. In AE, must specify either PF_PUI_TOPIC/PF_PUI_CONTROL or PF_PUI_NO_ECW. In PPro 8.0 and later, it's okay to set none of those flags, which allows you to see the parameter's keyframe track on the right side of Effect Controls without creating a custom control. |
+| PF_Param_PATH |  PF_PathDef，path_d，PF_PathID | Path parameters are references to masks applied to the same layer as the effect. Path parameter data cannot be accessed directly; use PF_PathQuerySuite and PF_PathDataSuite to manage and inquire about paths. PF_PathDef.path_id contains the index of the mask selected by the user. A corresponding AEGP_MaskRefH can be obtained using AEGP_GetLayerMaskByIndex. |
+|  PF_Param_GROUP_START，PF_Param_GROUP_END | (none) |  Parameter groups (topics) organize parameters into sets. Each group receives its own twirly and will be indented in the ECP relative to the neighboring parameters or groups. One group can be nested within another. Each twirly can be spun open or closed by the user, or programatically by the effect. The effect may choose to have certain groups initialized with the twirly spun open, and others with the twirly spun closed. |
+| PF_Param_BUTTON  |PF_Button，button_d，(no value) | New in CS5.5 to After Effects. A simple push button. Use parameter supervision to detect when the button is pressed. |
+| PF_Param_POINT_3D | PF_Point3D，point3d_d，PF_FpLong (3) |  New in CS5.5. Unsupported in Premiere Pro. A three-dimensional point.|
+
+### 滑块范围问题？
+    如果您的滑块似乎被禁用但未灰显，请检查valid_min，slider_min，valid_max和slider_max字段。 该参数是PF_Param_FIX_SLIDER吗？ 如果是这样，你是否将你的分钟和最大值转换为合理的固定值？ 如果您使用AE_Macros.h中提供的宏，他们期望收到整数; 通过固定点值不起作用。
+
+### 点参数起源
+    After Effects修改任何点参数以考虑原点偏移，由修改输出尺寸的“上游”效果引入。 即使ECP UI指示点参数的值是（0,0），偏移量也已经考虑在内。
 
 
 
