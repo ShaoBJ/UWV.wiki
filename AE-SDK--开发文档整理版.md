@@ -249,8 +249,125 @@ AE的沟通系统，工程，层和音频信息会使用PF_InData。在将每个
 ### 点参数起源
     After Effects修改任何点参数以考虑原点偏移，由修改输出尺寸的“上游”效果引入。 即使ECP UI指示点参数的值是（0,0），偏移量也已经考虑在内。
 
+## PF_PARAMDEF
+    After Effects通过在每个选择器上生成一个PF_ParamDefs数组，以在当前时间描述插件的参数。 params数组中的值只在某些选择器中有效（这在选择器描述中有所标注）。
+### PARAM ZERO
+    第一个参数params [0]是应用效果的输入图像（PF_EffectWorld）。 所有参数类型都由PF_ParamDef表示。 使用联合，所以只有PF_ParamDef的相关部分需要（或应该）填充。
+### 表10: PF_PARAMDEF
+| 数据类型 | 名称 | 描述 |
+| :--------:| :----: | :----: |
+| A_long  | id | The ID of this parameter. You can re-order parameters in future versions of your plug-in and not cause users to reapply your effect, if you maintain the parameter’s ID across versions.  |
+| PF_ChangeFlags | change_flags |   Set if you’ve changed a parameter value. Only valid during drag (not click!) events, PF_Cmd_USER_CHANGED_PARAM or PF_Cmd_UPDATE_PARAMS_UI. |
+| PF_ParamUIFlags | ui_flags  |  Specify a parameter’s UI behavior before adding; only PF_PUI_DISABLED may be set during event handling. |
+| A_short | ui_width，ui_height |  Width and height of the parameter’s user interface (for non-standard parameters only).|
+| PF_ParamType | param_type  |  Type of parameter. |
+| A_char[32] | name |   Name of parameter. Can be changed during event handling. Yes, longer parameter names have been requested since After Effects 1.0. Think of adequately describing your world-altering effect in 31 mere characters as a language challenge, like haiku. |
+| PF_ParamFlags | flags |   Specify a parameter’s UI behavior before adding; only PF_ParamFlag_COLLAPSE_TWIRLY may be set during event handling. |
+| PF_ParamDefUnion |  u |  A union of all possible parameter types. Only the type specified by param_type contains meaningful data. |
 
+### 参数UI标志
+    用这些标志控制参数的用户界面。 不要混淆UI标志和行为标志; 它们驻留在参数定义中的不同字段中，如果误用，会导致不可预知的行为。
+### 表 11: 参数UI标志
+| 标志 | 描述 |
+| :--------:| :----: |
+| PF_PUI_TOPIC |  Set this flag if you handle PF_Cmd_EVENTs for the "topic" of the parameter. The "topic" is the portion of the param UI in the Effect Controls Window (ECW) that is still visible when the twirly-arrow is twirled up for that param. If you set this flag, you must also set PF_OutFlag_CUSTOM_UI at PF_Cmd_GLOBAL_SETUP time. |
+| PF_PUI_CONTROL |  Set this flag if you handle PF_Cmd_EVENTs for the control area (area that becomes invisible when you twirl up a parameter's spinner) in the ECP. If you set this flag, you must also set PF_OutFlag_CUSTOM_UI at PF_Cmd_GLOBAL_SETUP time. See Events for more details. |
+| PF_PUI_STD_CONTROL_ONLY |  Set this flag if you want the standard control only -- No data stream will be associated with this parameter, and thus no keyframes will be available in the Timeline panel. You might want to do this to control something in your sequence data with a standard control. Or in your arb data, or custom UI in the comp window, or to group-set multiple other controls. This flag cannot be used with PF_Param_CUSTOM, PF_Param_NO_DATA, PF_Param_LAYER PF_Param_ARBITRARY_DATA, PF_Param_PATH. If you set this flag, you must also set PF_ParamFlag_SUPERVISE (otherwise you would never find out about value changes, and the setting would never be used for anything). This flag does not require that the PF_OutFlag_CUSTOM_UI flag be set. If you want a standard control for PF_Param_ARBITRARY_DATA, just add one (or more) using PF_PUI_STD_CONTROL_ONLY with the supported param types, and then when handling PF_Cmd_USER_CHANGED_PARAM you can modify your arb data. |
+| PF_PUI_NO_ECW_UI |  Set this flag if you want no UI to appear in the Effect Controls Window. Presumably, you are setting the value of the parameter through some other method (e.g. custom UI in the comp window, or while handling PF_Cmd_USER_CHANGED_PARAM for a different param with PF_ParamFlag_SUPERVISE set). In AE, this doesn't affect keyframe visibility in the timeline. In PPro it does remove the entire row, so you won't see keyframes.|
+| PF_PUI_ECW_SEPARATOR |  Not used in After Effects, but used in Premiere. Set this flag if you'd like a thick line above this parameter in the effect control window. This is provided so that parameters can be grouped visually, if needed (without adding groups). This flag can be changed at runtime through the PF_UpdateParamUI() method. |
+| PF_PUI_DISABLED |  Disables (grays out) the parameter, usually in response to PF_Cmd_USER_CHANGED_PARAM.|
+| PF_PUI_DONT_ERASE_TOPIC | After Effects won’t erase parameter’s topic.  |
+| PF_PUI_DONT_ERASE_CONTROL |  After Effects won’t erase parameter’s control.|
+| PF_PUI_RADIO_BUTTON | Not used in After Effects, but used in Premiere. Display parameter as a radio-button group. Only valid for PF_Param_POPUP.  |
+| PF_PUI_INVISIBLE | First supported in Premiere, and now supported in After Effects CS6 and later. This hides the parameter UI in both the Effect Controls and Timeline. Premiere only: The flag is dynamic and parameter visibility can be toggled during the PF_UpdateParamUI callback.|
 
+    除了这些标志之外，还可以使用AEGP_GetDynamicStreamFlags隐藏或显示效果参数。
+### 参数标志
+    行为标志和UI标志描述参数的不同质量。 在PF_Cmd_PARAM_SETUP期间添加参数前进行设置。 注意事件期间可能设置的标志。
+### 表 12: 参数标志 
+| 标志 | 含义 |
+| :--------:| :----: |
+| PF_ParamFlag_CANNOT_TIME_VARY | Parameter does not vary with time; no keyframe control will be provided in the Timeline panel.|
+| PF_ParamFlag_CANNOT_INTERP | Values are not algebraically interpolated. You can still use discontinuous (hold) interpolation. Useful for parameters which are either on or off. Accelerates rendering. |
+| PF_ParamFlag_COLLAPSE_TWIRLY |  Set this flag during PF_Cmd_USER_CHANGED_PARAM. This bit can now be set & cleared when handling PF_Cmd_UPDATE_PARAMS_UI and PF_Cmd_USER_CHANGED_PARAM messages, so as to twirl your parameters and groups up and down at will. |
+| PF_ParamFlag_SUPERVISE |  Set to receive PF_Cmd_USER_CHANGED_PARAM messages for this parameter. See Parameter Supervision for more information.|
+| PF_ParamFlag_START_COLLAPSED  | Controls the twirl-state of a topic spinner. Can be changed during parameter supervision, not just during PF_Cmd_PARAM_SETUP. This flag will not be honored unless PF_OutFlag2_PARAM_GROUP_START_COLLAPSED is set. |
+| PF_ParamFlag_USE_VALUE_FOR_OLD_PROJECTS | This only affects the loading of projects saved with an older version of the effect which lacks parameters added later. When set, the PF_ParamDef.value field set in PF_ADD_PARAM() will be used to initialize the missing parameter, but the dephault field will still be used for initial value of the parameter when the effect is newly applied or reset. This is useful for when you want a parameter to default to one value but need it set to something else to preserve rendering behavior for older projects. |
+| PF_ParamFlag_LAYER_PARAM_IS_TRACKMATTE |  Premiere Pro only: Only valid for layer parameters. Indicates that a layer param is used as a track-matte with applied filters. Ignored in After Effects. |
+| PF_ParamFlag_EXCLUDE_FROM_HAVE_INPUTS_CHANGED | Only relevant if the effect sets PF_OutFlag2_AUTOMATIC_WIDE_TIME_INPUT and will call PF_AreStatesIdentical or PF_HaveInputsChangedOverTimeSpan.|
+| PF_ParamFlag_SKIP_REVEAL_WHEN_UNHIDDEN | New in CS6. If this parameter is unhidden, then this flag tells After Effects to not twirl open any parents and to not scroll the parameter into view in the Effect Controls panel and the Timeline panel. After Effects uses this behavior internally when paint strokes are made, so as not to distract the user by revealing the parameter. However, in another case, when turning on Time Remapping, that parameter is revealed. So we provide you the same control over parameters in your own effects.  |
 
+### PF_VALUEDISPLAYFLAGS
+    在PF_ParamDefUnion中，PF_FloatSliderDef和PF_FixedSliderDef都有一个成员变量PF_ValueDisplayFlags，它允许它们响应用户的像素值显示首选项（它们在信息选项板中设置）。 如果设置此参数，参数值将显示为0-1,0-255,0-32768或0.0到1.0，具体取决于首选项。 您还可以设置第一位（PF_ValueDisplayFlag_PERCENT）以将百分号附加到参数的显示值。
 
+    我们知道你绝对不会做这样的事情，但是如果你创建一个以百分比形式显示的参数，不要让用户通过允许0到100之外的任何范围来混淆。百分比意味着“出于一百”。
+
+## PF_EFFECTWORLD / PF_LAYERDEF
+    After Effects使用PF_EffectWorlds表示图像，也称为PF_LayerDefs。
+### 表13: PF_EFFECTWORLD结构
+| 项 | 描述 |
+| :--------:| :----: |
+| world_flags |  Currently, the only flags are: PF_WorldFlag_DEEP - set if the world is 16-bpc PF_WorldFlag_WRITEABLE - indicates that you are allowed to alter the image data of the world. Normally effects cannot alter input image data; only output. |
+| data |  Pointer to image data, stored as a PF_PixelPtr. Do not access directly; use the accessor macros. Image data in After Effects is always organized in sequential words each containing Alpha, Red, Green, Blue from the low byte to the high byte. |
+| rowbytes |  The length, in bytes, of each row in the image’s block of pixels. The block of pixels contains height lines each with width pixels followed by some bytes of padding. The width pixels (times four, because each pixel is four bytes long) plus optional extra padding adds up to rowbytes bytes. Use this value to traverse the image data. Platform-specific padding at the end of rows makes it unwise to traverse the entire buffer. Instead, find the beginning of each row using height and rowbytes. NOTE: This value does not vary based on whether field rendering is active. NOTE: Input and output worlds with the same dimensions can use different rowbytes values. |
+| width,height |  Width and height of the pixel buffer.|
+| extent_hint  | The smallest rectangle encompassing all opaque (non-zero alpha) pixels in the layer. This defines the area which needs to be output. If your plug-in varies with extent (like a diffusion dither), ignore this and render the full frame each time. |
+| pix_aspect_ratio |  The pixel aspect ratio expressed as a PF_Rational. NOTE: Effects can use this value for checked out layers, but must use PF_InData.pixel_aspect_ratio for the layer to which they’re applied. Sorry. |
+| platform_ref |  No longer used in CS5. Platform-specific reference information. On Windows, this contains an opaque value. Under Mac OS, PF_GET_PLATFORM_REFS provides a CGrafPtr and a GDeviceHandle from a PF_EffectWorld. NOTE: You cannot acquire a platform_ref during PF_Cmd_GLOBAL_SETUP, as there isn’t any output context yet. Patience, my pet. |
+
+### ROWBYTES IN PF_EFFECTWORLDS
+    不要以为你可以使用（width * sizeof（current_pixel_type））+ 4或其他什么来访问PF_EffectWorld的下一个扫描线; 改为使用PF_EffectWorld的rowbytes。 切勿在PF_EffectWorld的指定区域之外写入; 这可能会损坏不属于您的缓存图像缓冲区。
+
+    要测试您的效果是否符合PF_EffectWorld> rowbytes，请在效果后应用Grow Bounds效果。 输出缓冲区将有比输入更大的行数（尽管它仍然具有相同的逻辑大小）。
+
+### 字节对齐
+    PF_EffectWorld中的像素不保证是16字节对齐的。效果可能会得到PF_EffectWorld较大的子区域。 Apple的用于像素处理优化的示例代码的用户已被警告。
+### 深色
+    除了每通道8位颜色外，After Effects还支持16位和32位浮点每通道颜色。 效果将永远不会接受具有不同比特深度的输入和输出世界，也不会接收比他们声称能够处理的比特深度更高的世界。
+
+### 用于不透明（数据类型）像素的访问宏（ACCESSOR MACROS）
+    使用以下宏访问（不透明）PF_PixelPtrs中的数据。 简单地将一种类型的指针转换为另一种类型的指针是不安全的！ 为了使它工作，需要一个演员阵容，没有什么能够阻止你投射错误。 我们可能会在稍后的时间更改它的实现（当时你会感谢我们强制这个抽象级别）。
+### TABLE 14: PF_PIXELPTR 访问宏
+|宏 | 目的|
+| :--------:| :----: |
+| PF_GET_PIXEL_DATA16 |  Obtain a pointer to a 16-bpc pixel within the specified world. The returned pixel pointer will be NULL if the world is not 16-bpc. The second parameter is optional; if it is not NULL, the returned pixel will be an interpretation of the values in the passed-in pixel, as if it were in the specified PF_EffectWorld. PF_GET_PIXEL_DATA16 (PF_EffectWorld *wP, PF_PixelPtr pP0, PF_Pixel16 **outPP); |
+| PF_GET_PIXEL_DATA8 |  Obtain a pointer to a 8-bpc pixel within the specified world. The returned pixel pointer will be NULL if the world is not 8- bpc. The second parameter is optional; if it is not NULL, the returned pixel will be an interpretation of the values in the passed-in pixel, as if it were in the specified PF_EffectWorld.      PF_GET_PIXEL_DATA8 (PF_EffectWorld *wP, PF_PixelPtr pP0, PF_Pixel8 **outPP);|
+
+    将PF_GET_PIXEL_DATA16和PF_GET_PIXEL_DATA8视为安全（ahem）铸造例程。 所需的代码实际上非常简单，可以从PF_EffectWorld输出中获取PF_Pixel16 *。
+
+PF_EffectWorld：
+{
+PF_Pixel16 *deep_pixelP = NULL;
+PF_Err err = PF_Err_NONE;
+err = PF_GET_PIXEL_DATA16(output, NULL, &deep_pixelP);
+}
+
+    如果世界没有深度像素，则返回deep_pixelP为NULL。 第二个参数不经常使用，应该作为NULL传递; 传递未包含在PF_EffectWorld中的PF_PixelPtr以将其强制转换为PF_EffectWorld的深度）。
+
+## ERRORS
+总是，总是（永远！）从main（）返回一个PF_Err。 插件必须将所有错误传回After Effects。 除非您已经处理过它们，否则将错误（通过回调和PICA套件返回给您）传递给After Effects是非常重要的。 警惕返回正确的错误代码，并处理你分配的任何内存。我们很认真。
+### 表 15: 错误代码
+|错误 | 含义|
+| :--------:| :----: |
+|PF_Err_NONE |  Success.|
+|PF_Err_OUT_OF_MEMORY  | Memory allocation failed. Note that RAM preview will cause this condition, so After Effects will be expecting to receive this error from your plug-in.|
+|PF_Err_INTERNAL_STRUCT_DAMAGED |  Problems using a data structure.|
+|PF_Err_INVALID_INDEX | Problems finding/using array member.|
+|PF_Err_UNRECOGNIZED_PARAM_TYPE |  Problem with parameter data.|
+|PF_Err_INVALID_CALLBACK| Problems accessing function through pointer.|
+|PF_Err_BAD_CALLBACK_PARAM | Problems using a parameter passed to a callback.|
+|PF_Interrupt_CANCEL |  User cancelled rendering.|
+|PF_Err_CANNOT_PARSE_KEYFRAME_TEXT  | Return this from PF_Arbitrary_SCAN_FUNC when problems occur parsing the clipboard into keyframe data.|
+
+### 错误报告政策
+    After Effects具有用于错误处理的一致策略; 遵守它。
+
+    如果您在插件代码中遇到错误，请立即将其报告给用户，然后再从插件返回到After Effects。 After Effects将插件执行期间遇到的操作系统错误视为您的错误。 如果您从我们的回调函数中返回错误代码，请将其传回After Effects; 我们已经报道过它。 After Effects中不会报告内存不足错误。 在RAM预览期间，以及After Effects以-noui模式运行时，错误报告始终被抑制。
+    
+    要报告插件中的错误，请设置PF_OutFlag_DISPLAY_ERROR_MESSAGE，并在PF_OutData> return_msg中描述错误。 这样做会将您的错误输入到渲染日志中，并防止渲染引擎或脚本驱动的渲染系统挂起。
+
+### 深入!
+    现在你已经对效果插件有了基本的了解，并准备开始尝试一些真实的代码。 继续前进，开始吧！
+    
+    在获得了插件设置的基础知识之后，您可能会遇到一些关于可重用代码，高级功能以及如何优化代码以使其更快的问题。 为此，After Effects通过函数套件公开了其大量的内部功能。通过依靠效用函数的After Effects代码，您应该能够快速实现图像处理算法。 这将在下一章讨论。
   
